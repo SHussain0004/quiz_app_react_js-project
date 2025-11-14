@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>React Quiz App (Vanilla React + Babel)</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- React and Babel from CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- App code: uses JSX and Babel in browser. Open index.html in browser to run. -->
+  <script type="text/babel">
+
+const { useState, useEffect, useRef } = React;
+
+/* Sample questions - you can edit or extend this array */
+const QUESTIONS = [
+  {
+    id: 1,
+    question: "Which company developed the React library?",
+    options: ["Google", "Facebook", "Microsoft", "Mozilla"],
+    answer: 1
+  },
+  {
+    id: 2,
+    question: "What is the command to create a new React app using Vite?",
+    options: ["npx create-react-app", "npm init vite@latest", "yarn create react-app", "npm create react-app"],
+    answer: 1
+  },
+  {
+    id: 3,
+    question: "Which hook is used for side effects in functional components?",
+    options: ["useState", "useEffect", "useMemo", "useRef"],
+    answer: 1
+  },
+  {
+    id: 4,
+    question: "What does JSX stand for?",
+    options: ["JavaScript XML", "JavaScript eXtension", "JSON Syntax eXtended", "None of the above"],
+    answer: 0
+  },
+  {
+    id: 5,
+    question: "Which method is used to render a React element into the DOM?",
+    options: ["React.render()", "ReactDOM.render()", "renderReact()", "ReactDOM.createRoot().render()"],
+    answer: 3
+  }
+];
+
+function QuizApp() {
+  const [questions, setQuestions] = useState(QUESTIONS);
+  const [current, setCurrent] = useState(0);
+  const [answers, setAnswers] = useState({}); // {qId: selectedIndex}
+  const [showResult, setShowResult] = useState(false);
+  const [shuffled, setShuffled] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(300); // 5 minutes total timer
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    // start a timer
+    timerRef.current = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) {
+          clearInterval(timerRef.current);
+          setShowResult(true);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, []);
+
+  function selectOption(qId, index) {
+    setAnswers(prev => ({ ...prev, [qId]: index }));
+  }
+
+  function next() {
+    setCurrent(c => Math.min(c + 1, questions.length - 1));
+  }
+  function prev() {
+    setCurrent(c => Math.max(c - 1, 0));
+  }
+
+  function submitQuiz() {
+    clearInterval(timerRef.current);
+    setShowResult(true);
+  }
+
+  function restart() {
+    setAnswers({});
+    setShowResult(false);
+    setCurrent(0);
+    setTimeLeft(300);
+    // restart timer
+    clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimeLeft(t => {
+        if (t <= 1) {
+          clearInterval(timerRef.current);
+          setShowResult(true);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+  }
+
+  function shuffleQuestions() {
+    const copy = [...questions];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    setQuestions(copy);
+    setShuffled(true);
+    setCurrent(0);
+    setAnswers({});
+  }
+
+  const score = questions.reduce((acc, q) => {
+    const sel = answers[q.id];
+    return acc + ((sel === q.answer) ? 1 : 0);
+  }, 0);
+
+  const pct = Math.round((score / questions.length) * 100);
+
+  function formatTime(s) {
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  if (showResult) {
+    return (
+      <div className="container result">
+        <h1>Quiz Results</h1>
+        <p>Total Questions: <strong>{questions.length}</strong></p>
+        <p>Correct Answers: <strong>{score}</strong></p>
+        <p>Score: <strong>{pct}%</strong></p>
+        <div className="actions">
+          <button onClick={restart}>Restart Quiz</button>
+          <button onClick={() => { setShowResult(false); setCurrent(0); }}>Review Answers</button>
+        </div>
+
+        <hr/>
+        <h2>Answers Review</h2>
+        <ol>
+          {questions.map((q, idx) => {
+            const sel = answers[q.id];
+            const correct = q.answer;
+            return (
+              <li key={q.id} className={sel === correct ? "correct" : "wrong"}>
+                <div className="qtext">{q.question}</div>
+                <div className="optlist">
+                  {q.options.map((op, i) => (
+                    <div key={i} className={
+                      "opt " + (i === correct ? "correctOpt" : "") + (i === sel && i !== correct ? " selectedWrong" : "")
+                    }>
+                      {String.fromCharCode(65+i)}. {op}
+                      {i === correct ? <span className="badge">Correct</span> : null}
+                      {i === sel && i !== correct ? <span className="badge wrongBadge">Your</span> : null}
+                    </div>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    );
+  }
+
+  const q = questions[current];
+  return (
+    <div className="container">
+      <header>
+        <h1>React Quiz App</h1>
+        <div className="meta">
+          <div>Question <strong>{current + 1}</strong> / {questions.length}</div>
+          <div>Time Left: <strong>{formatTime(timeLeft)}</strong></div>
+        </div>
+      </header>
+
+      <main>
+        <div className="question">
+          <h2>{q.question}</h2>
+          <div className="options">
+            {q.options.map((opt, idx) => {
+              const sel = answers[q.id] === idx;
+              return (
+                <button
+                  key={idx}
+                  className={"option " + (sel ? "selected" : "")}
+                  onClick={() => selectOption(q.id, idx)}
+                >
+                  <span className="optLabel">{String.fromCharCode(65+idx)}</span>
+                  <span className="optText">{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </main>
+
+      <footer>
+        <div className="controls">
+          <button onClick={prev} disabled={current===0}>Previous</button>
+          {current < questions.length - 1 ? (
+            <button onClick={next}>Next</button>
+          ) : (
+            <button onClick={submitQuiz} className="primary">Submit Quiz</button>
+          )}
+        </div>
+
+        <div className="smallActions">
+          <button onClick={shuffleQuestions}>Shuffle Questions</button>
+          <button onClick={() => { setAnswers({}); }}>Clear Answers</button>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<QuizApp />);
+
+  </script>
+</body>
+</html>
